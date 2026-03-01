@@ -387,7 +387,7 @@ const RESPONSES = {
     angry:   ["你打疼我了！", "真的够了！", "我要反击了！"],
     furious: ["啊啊啊啊！！", "你死定了！！", "打我是吧！！"],
     crying:  ["呜呜我好疼", "为什么打我", "坏人！！"],
-    begging: ["别打了我怕了", "饶了我", "好疼好疼好疼"],
+    begging: ["别打了我怕了", "爸爸饶了我", "好疼好疼好疼"],
   },
   hard: {
     idle:    ["你是认真的吗？！", "嗷！！！！", "痛！"],
@@ -477,6 +477,32 @@ function addRipple(intensity) {
 }
 
 // ===== TTS =====
+let audioUnlocked = false;
+
+function unlockAudio() {
+  // iOS 需要在用户手势中触发一次空的 AudioContext 来解锁
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+    ctx.resume();
+  } catch(e) {}
+
+  // 同时预热 speechSynthesis
+  if ('speechSynthesis' in window) {
+    const warmup = new SpeechSynthesisUtterance('');
+    warmup.volume = 0;
+    window.speechSynthesis.speak(warmup);
+    window.speechSynthesis.cancel();
+    // 加载语音列表
+    window.speechSynthesis.getVoices();
+  }
+  audioUnlocked = true;
+}
+
 function speak(text) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
@@ -562,6 +588,7 @@ function handleMotion(event) {
 
 // ===== 权限申请（iOS 需要用户手势触发）=====
 async function requestPermission() {
+  unlockAudio(); // 必须在用户手势中调用
   if (typeof DeviceMotionEvent !== 'undefined' && 
       typeof DeviceMotionEvent.requestPermission === 'function') {
     try {
@@ -584,10 +611,8 @@ function startListening() {
   document.getElementById('overlay').classList.add('hidden');
   window.addEventListener('devicemotion', handleMotion);
   document.getElementById('bubble').textContent = '好了，来吧，打我啊…';
-  // 预加载语音
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.getVoices();
-  }
+  // 稍等一下再说话，确保音频已解锁
+  setTimeout(() => { speak('好了，来吧，打我啊'); }, 600);
 }
 </script>
 </body>
